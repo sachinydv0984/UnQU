@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.local
+*.local
+.DS_Store
+coverage/
+*.log
+test-results/
+playwright-report/
+client/e2e/fixtures.json
+client/e2e/.e2e-state.json
+*.tsbuildinfo

@@ -1,0 +1,23 @@
+{
+  "name": "unqu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UnQU — configurable, event-based queue management platform",
+  "scripts": {
+    "setup": "npm --prefix server install --no-audit --no-fund && npm --prefix client install --no-audit --no-fund",
+    "postinstall": "npm run setup",
+    "dev": "concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "test:e2e": "npm --prefix client run test:e2e",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "db:indexes:check": "npm --prefix server run db:indexes -- --check",
+    "db:indexes:apply": "npm --prefix server run db:indexes -- --apply",
+    "start": "npm --prefix server start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
