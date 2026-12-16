@@ -14,12 +14,33 @@
 | Category | Configurable, event-based queue management platform |
 | Development phase | **Feature-complete + production-gated — release gate PASSED (READY WITH EXPLICITLY ACCEPTED RISKS); next: Phase 10 deployment UNQU-1001–1007** |
 | Repository audit date | 2026-12-05 (greenfield confirmed); scaffolded same day |
-| Git repository | Initialized 2026-12-05 (`git init`), **no commits yet**, branch unborn |
-| Latest commit | None — repository has no commits |
-| Last updated | 2026-12-13 |
+| Git repository | Initialized 2026-12-05; **first commit `dbf16b1` created 2026-12-16** (236 files baseline) |
+| Latest commit | `dbf16b1` — "Initial commit: UnQU queue management platform baseline" (2026-12-16) |
+| Last updated | 2026-12-16 |
 
 ### History
 
+- 2026-12-16 (session 24): **Independent audit + UNQU-912 + repo protection.**
+  Full evidence-driven audit (`UNQU_PROJECT_ANALYSIS_REPORT.md`,
+  `NEXT_DEVELOPMENT_TASK.md`): all six BUG-001…006 defects from the 2026-12-14
+  audit verified FIXED in source (DEFECT_REGISTER statuses were stale — now
+  corrected). **UNQU-912 implemented:** customer surfaces now enforce
+  `Organization.status` — `lookupTicket` returns uniform 404 on suspended org;
+  customer socket handshake (`lookupToken` + legacy `ticketId`) rejects via
+  `orgIsActive`, subscribe re-checks live status; new regression test in
+  `publicTickets.test.ts`. **Flaky test fixed:** `tests/helpers/db.ts` awaits
+  `Model.init()` index builds (root cause of intermittent duplicate-slug 11000
+  race). **Bookkeeping:** UNQU-002/003/004/504/901/902 → COMPLETED_VERIFIED;
+  UNQU-010 → IN_PROGRESS (only ESLint/Prettier remains — registry installs
+  impractical offline; `MONGOMS_DISABLE_POSTINSTALL` documented). **Git:**
+  baseline commit `dbf16b1` (236 files; `.env`/secrets excluded — verified).
+  **DX:** root `setup` now uses `npm ci`; `docs/LOCAL_DEVELOPMENT.md` created.
+  Verified: server typecheck clean; targeted suites 31/31; live dev boot —
+  backend :4000 health 200 (db disconnected — `server/.env` points at Atlas
+  `unqu-cluster` which is unreachable from this network; readiness correctly
+  503), override run on :4101 with local rs0 → health+ready 200 db:connected,
+  register smoke PASS, bad-credential socket rejected. Full regression suite
+  results recorded in §8.
 - 2026-12-05 (earlier): workspace was completely empty; documentation framework created.
 - 2026-12-05 (session 2): user approved **ADR-001 Option B** and **ADR-002 Option A**.
   UNQU-009 scaffolded; Phase 1 tasks UNQU-101 through UNQU-107 implemented and verified.
@@ -311,6 +332,7 @@ Domain models/services now live under `server/src/models/` and
 | Workflow step add (UNQU-304) | VERIFIED | `schemas/workflowVersion.schema.ts`, `services/workflowVersion.service.ts`, `controllers/workflowVersion.controller.ts`, `routes/workflowVersion.routes.ts` (+/workflowversions mount) | 11 new tests (213 total): atomic pipeline append (dup-key filter + position=max+1), 5-way same-key concurrency one-winner, 6-way distinct-key all-succeed unique positions, gap preservation, non-DRAFT 409, cross-tenant 404, mass-assignment 400 |
 | Operator Console (UNQU-711) | VERIFIED | `client/src/{auth,pages/{LoginPage,OperatorHomePage,CounterWorkspacePage},hooks/useOperatorSocket,lib/{auth,staff}}`, `components/ProtectedRoute.tsx`, `App.tsx`; backend: `auth.controller.ts` (+memberships on /me), `membership.controller.ts`+`organization.service.ts` (members/accept), `counter.service.ts`+`counter.controller.ts` (`/counters/:id/current`) | server 437/437 (47 files; +3), client 32/32 (7 files; +16), Playwright 10/10 (operator journey via real UI), typecheck+build clean both, root build PASS; ADR-011 token storage |
 | Admin Console (UNQU-712) | VERIFIED | `client/src/{components/{AdminRoute,admin/AdminLayout,admin/ui},pages/admin/*,lib/admin.ts}`; `App.tsx` routes; backend: `workflow.controller.ts` (+versions in GET detail), `assignment.{service,controller}.ts`+`counter.routes.ts` (`GET /counters/:id/assignments`) | server 439/439 (48 files; +2 adminSurface), client 38/38 (8 files; +6), Playwright 14/14 (admin journey incl. operator-denied), typecheck+build clean both, root build PASS |
+| Customer-surface org-status enforcement (UNQU-912) | VERIFIED | `controllers/publicTicket.controller.ts` (`lookupTicket` org guard → uniform 404), `socket/gateway.ts` (customer handshake binds `customerOrgId` + `orgIsActive` for `lookupToken`/`ticketId`; subscribe re-checks live status), `tests/publicTickets.test.ts` (+1 regression) | 31/31 targeted tests PASS; suspended org → lookup 404 + both socket creds rejected + subscribe denied; active-org flows unchanged |
 
 ---
 
@@ -347,8 +369,8 @@ Domain models/services now live under `server/src/models/` and
 
 | Issue | Severity | Notes |
 |---|---|---|
-| No git commit history | Info | All work uncommitted; commit requires explicit user request |
 | npm audit: server 13 (3 mod/4 high/6 crit), client-prod 2 high | Medium | Re-audited 2026-12-13: criticals/highs are mongodb driver (fix = mongoose 9, breaking), zod <4.6.6 (fix = zod 4, breaking), tinypool/vitest/esbuild/ws (dev-only or non-shipped paths). All catalogued + accepted-risk decisions in docs/PRODUCTION_READINESS.md §5/§18. Do NOT `audit fix --force`. |
+| `mongodb-memory-server` postinstall can stall `npm ci` | Low | Its postinstall downloads the default mongod (7.0.24) at install time even though test helpers auto-select the cached 8.0.0 binary. Observed 2026-12-16: client `npm ci` stalled >30 min on slow fastdl.mongodb.org. Workaround: `MONGOMS_VERSION=<cached>` or `MONGOMS_DISABLE_POSTINSTALL=true` before install. Documented in docs/LOCAL_DEVELOPMENT.md §8 + DEFECT_REGISTER §3. |
 | esbuild postinstall blocked by npm allow-scripts | Info | Builds/tests still pass (platform binary resolution); approve scripts if issues appear |
 | MongoDB connect failure is non-fatal | Info | By design (health/tests work without DB); auth/queue features will fail until DB reachable — revisit error surfacing in Phase 2 |
 | **MongoDB must be a replica set** | Medium | UNQU-203 transactions cannot run on standalone mongod. Dev instance is now replica set `rs0` (verified `hello.setName=rs0`, MongoDB 9.0.8). Tests use mongodb-memory-server replSet. Production: provision replica set (UNQU-1002). See ADR-008. |
@@ -367,15 +389,17 @@ No application bugs known — feature surface is minimal and fully tested.
 
 | Check | Command | Result | Date |
 |---|---|---|---|
-| Server typecheck | `npm --prefix server run typecheck` | PASS (tsc --noEmit clean) | 2026-12-13 |
-| Server build | `npm --prefix server run build` | PASS (dist/ emitted) | 2026-12-13 |
-| Server tests | `cd server && npx vitest run` | PASS — server **472/472 (52 files)** on mongodb-memory-server replica set | 2026-12-13 |
-| Client typecheck | `npm --prefix client run typecheck` | PASS (tsc -b clean) | 2026-12-13 |
-| Client build | `npm --prefix client run build` | PASS (tsc -b + vite build, dist/ emitted) | 2026-12-13 |
-| Client tests | `cd client && npx vitest run` | PASS — **38/38 (8 files)** | 2026-12-13 |
-| Client E2E | `cd client && npx playwright test` | PASS — **14/14** (6 customer + 4 operator + 4 admin; isolated replSet + backend :4100 + Vite :5174); admin journey incl. operator-denied verified live | 2026-12-13 |
-| Root build | `npm run build` | PASS (server tsc + client tsc -b/vite build) | 2026-12-10 |
-| Lint | none configured | NOT RUN | — |
+| Server typecheck | `npm --prefix server run typecheck` | PASS (tsc --noEmit clean) | 2026-12-16 |
+| Server build | `npm --prefix server run build` | PASS (dist/ emitted via root build) | 2026-12-16 |
+| Server tests | `cd server && npx vitest run` | PASS — server **473/473 (52 files)** on mongodb-memory-server replica set (includes UNQU-912 regression; index-readiness flake fix verified — no recurrence) | 2026-12-16 |
+| Client typecheck | `npm --prefix client run typecheck` | PASS (tsc -b clean) | 2026-12-16 |
+| Client build | `npm --prefix client run build` | PASS (tsc -b + vite build, dist/ emitted) | 2026-12-16 |
+| Client tests | `cd client && npx vitest run` | PASS — **42/42 (8 files)** | 2026-12-16 |
+| Client E2E | `cd client && npx playwright test` | PASS — **14/14** (isolated replSet + backend :4100 + Vite :5174; no env overrides needed) | 2026-12-16 |
+| Root build | `npm run build` | PASS (server tsc + client tsc -b/vite build) | 2026-12-16 |
+| Clean install | `npm ci` (root → postinstall → `npm ci` in server+client) | PASS with caveat — server ci clean (269 pkgs); client ci required `MONGOMS_VERSION=8.0.0` after mongodb-memory-server postinstall stalled >30 min downloading default 7.0.24 (documented workaround; DEFECT_REGISTER §3, LOCAL_DEVELOPMENT §8) | 2026-12-16 |
+| Dev boot + smoke | `npm run dev` + curl + socket probe | PASS with caveat — Vite :5173 200; backend :4000 health 200 `db:disconnected` because `server/.env` `MONGODB_URI` points at Atlas `unqu-cluster` (unreachable from this network; `/health/ready` correctly 503). Override run `PORT=4101 MONGODB_URI=…rs0` → health+ready 200 `db:connected`, `POST /auth/register` 201 (user+org+membership), invalid socket credential → `unauthorized` | 2026-12-16 |
+| Lint | none configured | NOT RUN — ESLint/Prettier still absent (UNQU-010 remaining scope; registry installs impractical in this environment) | — |
 | Health endpoint (live) | `node dist/index.js` + `curl /api/v1/health` | PASS — `{"status":"ok","db":"connected"}` | 2026-12-07 |
 | Auth login (live) | `curl -X POST /api/v1/auth/login` | PASS — generic `401 INVALID_CREDENTIALS` envelope | 2026-12-07 |
 | Root scripts | `npm run dev/build/test/typecheck` | Defined; delegates to both packages (not all exercised end-to-end this session) | 2026-12-05 |
@@ -384,15 +408,15 @@ No application bugs known — feature surface is minimal and fully tested.
 
 ## 9. Current Development Focus
 
-**Feature-complete and production-gated.** All product surfaces
-(customer, operator, admin) plus the full hardening chain (UNQU-313,
-911, 908, 909, 910) are implemented and verified. The release gate in
-`docs/PRODUCTION_READINESS.md` concludes **READY WITH EXPLICITLY
-ACCEPTED RISKS** for a controlled single-instance deployment behind TLS.
-Remaining work is Phase 10 deployment (UNQU-1001–1007) which requires
-real infrastructure and owner decisions (§19 of the readiness doc).
-Open decisions: A-03 (customer identity → UNQU-706), A-06 (skip →
-UNQU-408), A-05 — see `docs/domain/AMBIGUITY_REGISTER.md`.
+**Feature-complete, production-gated, and now git-protected.** All product
+surfaces (customer, operator, admin), the hardening chain, and the UNQU-912
+tenant-status fix are implemented and verified (473 server + 42 client + 14
+E2E, all green 2026-12-16). Release gate in `docs/PRODUCTION_READINESS.md`:
+**READY WITH EXPLICITLY ACCEPTED RISKS**. Remaining work is Phase 10
+deployment (UNQU-1001–1007) requiring owner infrastructure, plus
+decision-blocked items (A-03 → UNQU-706, A-06 → UNQU-408, cancel/reinstate
+scope). Local dev fully documented (`docs/LOCAL_DEVELOPMENT.md` +
+`LOCAL_SETUP.md`).
 
 ---
 
@@ -410,7 +434,10 @@ UNQU-408), A-05 — see `docs/domain/AMBIGUITY_REGISTER.md`.
 | Acceptance criteria | Per MASTER_TASKS UNQU-1002/1003 |
 | Verification | Runbook §6 checklist + PRODUCTION_READINESS §17 smoke |
 
-Deferred-by-decision alternatives: UNQU-706 (needs A-03), UNQU-408 (needs A-06).
+Deferred-by-decision alternatives: UNQU-706 (needs A-03), UNQU-408 (needs A-06),
+cancel/reinstate endpoints (scope decision pending). UNQU-010 residual =
+ESLint/Prettier only (lowest-priority hygiene; registry installs impractical
+offline).
 
 ---
 
@@ -418,12 +445,12 @@ Deferred-by-decision alternatives: UNQU-706 (needs A-03), UNQU-408 (needs A-06).
 
 | Field | Value |
 |---|---|
-| Last completed task | **UNQU-1002 (prep)** — Atlas M0 runbook + MongoDB 8.0 compat proven (472/472 on real 8.0.0 binary) |
+| Last completed task | **UNQU-912** — customer-surface org-status enforcement (lookup 404 + socket handshake/subscribe guards) + flaky index-race fix + git baseline `dbf16b1` + bookkeeping sync |
 | Current in-progress task | UNQU-1002 provisioning — BLOCKED on owner Atlas/Render/Pages account actions |
-| Files created this session | `docs/ATLAS_M0_DEPLOYMENT.md` |
-| Files modified | `README.md`, `docs/PRODUCTION_READINESS.md` (§19 stack note), `MASTER_TASKS.md`, `CURRENT_STATE.md` |
-| Outstanding implementation details | Operator workspace subscribes counter+event rooms (event room required for `issued`/other-counter queue:updated); counter/event rooms have no server sync snapshot → REST refetch is the resync; `members/accept` deliberately bypasses tenantContext (invited≠active) — exempted in routeCoverage test; `/counters/:id/current` uses latest `ticket.called` ProcessLog attribution (UNQU-506/507 rule) |
-| Failed tests | None — server **472/472 (52 files)** 2026-12-13; client 38/38 + Playwright 14/14 unchanged (no client changes) |
-| Known blockers | UNQU-706 (A-03), UNQU-408 (A-06); Phase-10 deploys need owner infra decisions; open risks R1–R14 in docs/PRODUCTION_READINESS.md §18 (none blocking controlled single-instance launch); cancel/reinstate routes undesigned; `GET /workflowversions/:id` documented but not implemented (versions embedded in workflow detail instead); perf ceiling: per-event Sequence-doc serialization ~20–40 issues/s/event (documented in docs/PERFORMANCE_AUDIT.md) |
-| Uncommitted changes | **Everything** — no commits exist; awaiting user request to commit |
-| Exact next action | **Owner executes `docs/ATLAS_M0_DEPLOYMENT.md` §2–§5** (Atlas M0 cluster ap-south-1, DB user, Render egress allowlist, Render env vars incl. `MONGODB_URI`, Pages deploy) → then UNQU-1003 backend deploy verification; deferred: UNQU-706/408 pending owner decisions |
+| Files created this session | `docs/LOCAL_DEVELOPMENT.md`, `UNQU_PROJECT_ANALYSIS_REPORT.md`, `NEXT_DEVELOPMENT_TASK.md` (audit session) |
+| Files modified | `server/src/controllers/publicTicket.controller.ts`, `server/src/socket/gateway.ts`, `server/tests/publicTickets.test.ts`, `server/tests/helpers/db.ts`, `package.json` (setup→ci), `.gitignore` (+*.tsbuildinfo), `README.md`, `MASTER_TASKS.md`, `CURRENT_STATE.md`, `DEFECT_REGISTER.md`, `NEXT_DEVELOPMENT_TASK.md` |
+| Outstanding implementation details | Already-connected customer socket inside a ticket room is NOT force-disconnected on org suspension (no kick mechanism; loses access on reconnect — accepted residual); `server/.env` `MONGODB_URI` points at Atlas `unqu-cluster.yc3uvhx.mongodb.net` which timed out from this network on 2026-12-16 — dev DB effectively offline until Atlas allowlist/network fixed or URI repointed to local rs0; ESLint/Prettier absent (UNQU-010) |
+| Failed tests | None in final runs — server **473/473 (52 files)**, client **42/42**, Playwright **14/14**, typecheck+build clean, all 2026-12-16. (Earlier same-day audit run saw one flaky `organization.model.test.ts` failure — root-caused to async autoIndex and fixed via `Model.init()` await; not reproduced since.) |
+| Known blockers | UNQU-706 (A-03), UNQU-408 (A-06), cancel/reinstate scope decision; Phase-10 deploys need owner infra; open risks R1–R14 in docs/PRODUCTION_READINESS.md §18; perf ceiling: per-event Sequence-doc serialization ~20–40 issues/s/event |
+| Uncommitted changes | Post-baseline working-tree changes (UNQU-912 + docs + bookkeeping) — awaiting user request to commit |
+| Exact next action | **Owner executes `docs/ATLAS_M0_DEPLOYMENT.md` §2–§5**; locally, repoint `server/.env` `MONGODB_URI` to `mongodb://127.0.0.1:27017/unqu?replicaSet=rs0` if Atlas is not yet reachable |

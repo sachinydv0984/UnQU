@@ -203,6 +203,12 @@ export async function lookupTicket(req: Request, res: Response): Promise<void> {
   if (!ticket || (event && String(ticket.eventId) !== event)) {
     throw new HttpError(404, 'TICKET_NOT_FOUND', 'Ticket not found');
   }
+  // UNQU-912: suspended orgs lose customer tracking — same 404 as a bad
+  // credential (non-enumerating), matching issuePublicTicket's org guard.
+  const org = await Organization.findById(ticket.organizationId).select('status').lean();
+  if (!org || org.status !== 'active') {
+    throw new HttpError(404, 'TICKET_NOT_FOUND', 'Ticket not found');
+  }
   const ev = await Event.findById(ticket.eventId).select('name').lean();
   const queue = await ticketQueueInfo(ticket);
   sendSuccess(res, { ticket: publicTicketView(ticket as TicketDocument, ev?.name, queue) });

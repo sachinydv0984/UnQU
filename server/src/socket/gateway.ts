@@ -140,16 +140,28 @@ export function attachSocketGateway(io: Server): void {
       // Customer path (UNQU-606/705 / ADR-005): dedicated lookupToken is the
       // preferred credential; legacy ticketId capability retained for
       // compatibility. Both bind the socket to exactly one ticket.
-      if (typeof auth.lookupToken === 'string' && auth.lookupToken.length >= 16) {
-        const ticket = await Ticket.findOne({ lookupToken: auth.lookupToken }).select('_id');
-        if (!ticket) return next(new Error('unauthorized'));
+      // UNQU-912: suspended orgs lose customer socket access — same
+      // 'unauthorized' denial as a bad credential (non-enumerating).
+      const bindCustomerTicket = async (
+        ticket: { _id: Types.ObjectId; organizationId: Types.ObjectId } | null,
+      ): Promise<boolean> => {
+        if (!ticket || !(await orgIsActive(ticket.organizationId))) return false;
         socket.data.customerTicketId = ticket._id;
+        socket.data.customerOrgId = ticket.organizationId;
+        return true;
+      };
+      if (typeof auth.lookupToken === 'string' && auth.lookupToken.length >= 16) {
+        const ticket = await Ticket.findOne({ lookupToken: auth.lookupToken })
+          .select('_id organizationId')
+          .lean();
+        if (!(await bindCustomerTicket(ticket))) return next(new Error('unauthorized'));
         return next();
       }
       if (typeof auth.ticketId === 'string' && Types.ObjectId.isValid(auth.ticketId)) {
-        const ticket = await Ticket.findById(auth.ticketId).select('_id');
-        if (!ticket) return next(new Error('unauthorized'));
-        socket.data.customerTicketId = ticket._id;
+        const ticket = await Ticket.findById(auth.ticketId)
+          .select('_id organizationId')
+          .lean();
+        if (!(await bindCustomerTicket(ticket))) return next(new Error('unauthorized'));
         return next();
       }
       return next(new Error('unauthorized'));
@@ -161,6 +173,7 @@ export function attachSocketGateway(io: Server): void {
   io.on('connection', (socket: Socket) => {
     const userId = socket.data.userId as Types.ObjectId | undefined;
     const customerTicketId = socket.data.customerTicketId as Types.ObjectId | undefined;
+    const customerOrgId = socket.data.customerOrgId as Types.ObjectId | undefined;
     logger.debug('socket connected', {
       socketId: socket.id,
       userId: userId ? String(userId) : undefined,
@@ -178,6 +191,11 @@ export function attachSocketGateway(io: Server): void {
           // id may be omitted — the bound ticket is implied (UNQU-701 client
           // never sees internal ticket ids; lookup DTO excludes them).
           if (scope !== 'ticket' || (id !== undefined && String(id) !== String(customerTicketId))) {
+            return reply(false);
+          }
+          // UNQU-912: org may have been suspended after handshake — re-check
+          // at subscribe time (live status, same as staff rooms).
+          if (customerOrgId && !(await orgIsActive(customerOrgId))) {
             return reply(false);
           }
           await socket.join(`ticket:${customerTicketId}`);

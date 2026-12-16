@@ -66,12 +66,20 @@ const issuePublic = (eventId: string | Types.ObjectId, body: object = {}) =>
 const lookup = (q: string) => request(app).get(`/api/v1/public/tickets/lookup?${q}`);
 
 function connectLookup(lookupToken: string): Promise<Socket> {
+  return connectAuth({ lookupToken });
+}
+function connectTicketId(ticketId: string): Promise<Socket> {
+  return connectAuth({ ticketId });
+}
+function connectAuth(authPayload: Record<string, string>): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const s = ioc(baseUrl, { auth: { lookupToken }, transports: ['websocket'], reconnection: false });
+    const s = ioc(baseUrl, { auth: authPayload, transports: ['websocket'], reconnection: false });
     s.on('connect', () => { sockets.push(s); resolve(s); });
     s.on('connect_error', (e) => reject(e));
   });
 }
+const suspendOrg = (orgId: Types.ObjectId | string) =>
+  Organization.updateOne({ _id: orgId }, { $set: { status: 'suspended' } });
 const subscribe = (s: Socket, scope: string, id: string) =>
   new Promise<{ ok: boolean; room?: string }>((resolve) => {
     s.emit('subscribe', { scope, id }, (res: { ok: boolean; room?: string }) => resolve(res));
@@ -269,4 +277,33 @@ describe('public ticket issuance + lookupToken (UNQU-705)', () => {
     expect(q3.estimatedWaitSeconds).toBe(120); // still capacity=1 (C2 not in step.counterIds)
     void r2;
   });
+
+  it('UNQU-912 suspended org: lookup 404, both socket credentials rejected, subscribe denied', async () => {
+    const fx = await makeFixture();
+    const issued = await issuePublic(fx.event._id);
+    const { lookupToken } = issued.body.data;
+    const tkDoc = await Ticket.findOne({ eventId: fx.event._id }).lean();
+
+    // Baseline: active org → lookup + both socket credentials work.
+    expect((await lookup(`token=${lookupToken}`)).status).toBe(200);
+    const cust = await connectLookup(lookupToken);
+    const subBefore = await subscribe(cust, 'ticket', String(tkDoc!._id));
+    expect(subBefore.ok).toBe(true);
+    const legacy = await connectTicketId(String(tkDoc!._id));
+    expect(legacy.connected).toBe(true);
+
+    // Suspend the org — every customer surface must now deny.
+    await suspendOrg(fx.org._id);
+
+    const denied = await lookup(`token=${lookupToken}`);
+    expect(denied.status).toBe(404);
+    expect(denied.body.error.code).toBe('TICKET_NOT_FOUND'); // identical to bad credential
+
+    await expect(connectLookup(lookupToken)).rejects.toThrow();
+    await expect(connectTicketId(String(tkDoc!._id))).rejects.toThrow();
+
+    // Socket connected BEFORE suspension: subscribe re-checks live org status.
+    const subAfter = await subscribe(cust, 'ticket', String(tkDoc!._id));
+    expect(subAfter.ok).toBe(false);
+  }, 30000);
 });

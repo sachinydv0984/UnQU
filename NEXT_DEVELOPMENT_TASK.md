@@ -1,5 +1,12 @@
 # NEXT_DEVELOPMENT_TASK.md — Implementation Specification
 
+> **STATUS: IMPLEMENTED 2026-12-16 (UNQU-912, COMPLETED_VERIFIED).**
+> Delivered exactly per spec: `lookupTicket` org guard (uniform 404), customer
+> handshake `customerOrgId` + `orgIsActive` for both credentials, subscribe-time
+> re-check, regression test in `publicTickets.test.ts` (31/31 targeted PASS).
+> Residual documented: no force-disconnect of already-joined sockets.
+> Retained below as the implementation record.
+
 ## Task
 
 | Field | Value |

@@ -22,19 +22,25 @@ UnQU/
 └── README.md
 ```
 
-## Prerequisites
+## Getting started
+
+Full guide: [`docs/LOCAL_DEVELOPMENT.md`](./docs/LOCAL_DEVELOPMENT.md) (quickstart +
+troubleshooting) and [`LOCAL_SETUP.md`](./LOCAL_SETUP.md) (exhaustive Windows
+PowerShell walkthrough incl. MongoDB replica-set setup).
+
+### Prerequisites
 
 - Node.js 20+ and npm
-- MongoDB 6.0+ running as a **replica set (`rs0`)** — transactions are mandatory for queue/auth operations (see [LOCAL_SETUP.md](./LOCAL_SETUP.md) for Windows PowerShell setup)
+- MongoDB 6.0+ running as a **replica set (`rs0`)** — transactions are mandatory for queue/auth operations
 
-## Getting started (Windows PowerShell)
+### Install & run (Windows PowerShell)
 
 ```powershell
-# 1. Install root, server, and client dependencies
-npm install
+# 1. Install root, server, and client dependencies (reproducible, lockfile-exact)
+npm ci
 
 # 2. Configure environment (copy templates)
-Copy-Item server\.env.example server\.env   # verify MONGODB_URI and JWT_SECRET (>=32 chars)
+Copy-Item server\.env.example server\.env   # set MONGODB_URI and JWT_SECRET (>=32 chars)
 Copy-Item client\.env.example client\.env   # optional; Vite proxy handles /api and /socket.io
 
 # 3. Verify/apply MongoDB indexes (with MongoDB rs0 running)
@@ -48,13 +54,16 @@ npm run dev
 - Frontend: http://localhost:5173
 - Backend API: http://localhost:4000/api/v1 (liveness: `/api/v1/health`, readiness: `/api/v1/health/ready`)
 
-See [LOCAL_SETUP.md](./LOCAL_SETUP.md) for full MongoDB replica set initialization, environment variable reference, and troubleshooting on Windows.
+> **Slow/blocked network?** `mongodb-memory-server`'s install-time postinstall can
+> stall `npm ci` downloading a mongod binary the tests don't even use. Set
+> `$env:MONGOMS_DISABLE_POSTINSTALL='true'` (or `MONGOMS_VERSION=<cached version>`)
+> before installing — see `docs/LOCAL_DEVELOPMENT.md` §8.
 
 ## Scripts
 
 | Command | Description |
 |---|---|
-| `npm install` | Install root, `server/`, and `client/` dependencies |
+| `npm ci` / `npm install` | Install root, `server/`, and `client/` dependencies (`ci` = lockfile-exact) |
 | `npm run dev` | Start client + server in watch mode |
 | `npm run build` | Production build of both apps |
 | `npm test` | Run server + client unit/integration test suites |

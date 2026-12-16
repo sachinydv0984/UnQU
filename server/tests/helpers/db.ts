@@ -45,6 +45,9 @@ export async function connectTestDb(): Promise<void> {
   }
   if (!connected) {
     await mongoose.connect(replSet.getUri());
+    // autoIndex builds declared indexes asynchronously; await them so unique-
+    // constraint tests can't race an in-progress build on a fresh replSet.
+    await Promise.all(mongoose.modelNames().map((n) => mongoose.model(n).init()));
     connected = true;
   }
 }

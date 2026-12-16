@@ -4,7 +4,7 @@
   "private": true,
   "description": "UnQU — configurable, event-based queue management platform",
   "scripts": {
-    "setup": "npm --prefix server install --no-audit --no-fund && npm --prefix client install --no-audit --no-fund",
+    "setup": "npm --prefix server ci --no-audit --no-fund && npm --prefix client ci --no-audit --no-fund",
     "postinstall": "npm run setup",
     "dev": "concurrently -n server,client -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "dev:server": "npm --prefix server run dev",
