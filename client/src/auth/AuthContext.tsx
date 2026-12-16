@@ -14,7 +14,7 @@ interface AuthState {
   selectedOrgId: string | null;
   /** Session expired/invalidated server-side (401 on a stored token). */
   sessionExpired: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<MembershipInfo[]>;
   logout: () => void;
   refresh: () => Promise<void>;
   selectOrg: (orgId: string) => void;
@@ -30,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [selectedOrgId, setSelectedOrgIdState] = useState<string | null>(() => getSelectedOrgId());
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  const applyMe = useCallback(async () => {
+  const applyMe = useCallback(async (): Promise<MembershipInfo[]> => {
     const me = await fetchMe();
     setUser(me.user);
     setMemberships(me.memberships);
@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSelectedOrgId(first);
       return first;
     });
+    return me.memberships;
   }, []);
 
   const refresh = useCallback(async () => {
@@ -73,11 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<MembershipInfo[]> => {
       const res = await loginApi(email, password);
       setAccessToken(res.accessToken);
       setSessionExpired(false);
-      await applyMe();
+      return applyMe();
     },
     [applyMe],
   );

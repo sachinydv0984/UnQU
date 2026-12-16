@@ -65,6 +65,44 @@ export interface QueueStep {
   waiting: QueueWaitingTicket[];
 }
 
+export interface RegisterOrganizationInput {
+  name: string;
+  slug: string;
+}
+
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  organization?: RegisterOrganizationInput;
+}
+
+export interface RegisteredOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+}
+
+export interface RegisteredMembership {
+  id: string;
+  role: 'ORG_ADMIN' | 'OPERATOR';
+  status: string;
+}
+
+export interface RegisterResult {
+  user: AuthUser;
+  organization?: RegisteredOrganization | null;
+  membership?: RegisteredMembership | null;
+}
+
+export function register(input: RegisterInput) {
+  return apiRequest<RegisterResult>('/api/v1/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export function login(email: string, password: string) {
   return apiRequest<{ user: AuthUser; accessToken: string }>('/api/v1/auth/login', {
     method: 'POST',

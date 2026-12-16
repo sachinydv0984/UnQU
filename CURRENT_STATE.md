@@ -16,10 +16,48 @@
 | Repository audit date | 2026-12-05 (greenfield confirmed); scaffolded same day |
 | Git repository | Initialized 2026-12-05; **first commit `dbf16b1` created 2026-12-16** (236 files baseline) |
 | Latest commit | `dbf16b1` — "Initial commit: UnQU queue management platform baseline" (2026-12-16) |
-| Last updated | 2026-12-16 |
+| Last updated | 2026-12-17 |
 
 ### History
 
+- 2026-12-17 (session 25): **Registration & onboarding UI implemented +
+  verified.** New public `/register` page (`client/src/pages/RegisterPage.tsx`):
+  name/email/password + optional organization creation (name+slug, client
+  validation mirrors backend contract — advisory only; backend Zod schema,
+  rate limits, and transactional org bootstrap unchanged and authoritative).
+  Flow: `POST /auth/register` via new `register()` in `lib/staff.ts` (typed
+  `RegisterInput`/`RegisterResult`), then the normal `AuthContext.login()`
+  path so `/auth/me` loads real memberships — `login()` now returns
+  `MembershipInfo[]` (additive signature change; LoginPage unaffected).
+  Post-register destination derived from actual memberships: active
+  ORG_ADMIN → `/admin`, otherwise `/operator` (which already renders an
+  explicit no-membership/invite state — no fabricated permissions). Auto-login
+  failure after successful registration shows an "Account created" panel
+  linking to `/login`. Error mapping: EMAIL_TAKEN, ORGANIZATION_SLUG_TAKEN,
+  VALIDATION_ERROR, RATE_LIMITED → friendly messages; network/unknown →
+  generic. Entry points: "Create an Account" card on HomePage, "Create an
+  account" link on LoginPage. No backend changes; no new dependencies.
+  Independent review fixes: (a) submit guard uses a ref (state read was not
+  synchronous — same-tick double submits could both pass); (b) REAL defect
+  found by new E2E — post-register `navigate()` raced the phase-driven
+  `<Navigate to="/">` and lost, landing users on HomePage; fixed via
+  `registeredRef` suppressing the generic redirect once register succeeds.
+  New `client/e2e/register-journey.spec.ts` (6 tests, real browser + API:
+  standalone→/operator, org→/admin, dup email/slug, short password,
+  double-submit→single account, auto-login JWT). `e2e/global-setup.ts`
+  now sets high RATE_LIMIT_* env on the isolated test backend (suite does
+  >10 logins from one IP; production defaults unchanged).
+  Verified: client **55/55 (9 files)** incl. 13 new RegisterPage tests,
+  client typecheck+build clean, Playwright **20/20** (14 existing + 6 new),
+  root build PASS. **Manual browser verification: all nine scenarios PASS**
+  (owner-executed 2026-12-17 against the running app): (1) standalone
+  register → operator console, (2) register+org → admin console with
+  ORG_ADMIN membership, (3) duplicate email rejected, (4) duplicate org
+  slug rejected, (5) invalid password rejected, (6) rapid double-submit →
+  single account, (7) automatic login (JWT session, no re-login),
+  (8) org creator reaches Admin Console, (9) standalone user reaches
+  Operator console. Automated E2E (`register-journey.spec.ts`) independently
+  covers the same nine scenarios — real browser + backend + MongoDB.
 - 2026-12-16 (session 24): **Independent audit + UNQU-912 + repo protection.**
   Full evidence-driven audit (`UNQU_PROJECT_ANALYSIS_REPORT.md`,
   `NEXT_DEVELOPMENT_TASK.md`): all six BUG-001…006 defects from the 2026-12-14
@@ -272,7 +310,7 @@ UnQU/
 │       ├── main.tsx, App.tsx, index.css, vite-env.d.ts, App.test.tsx
 │       ├── components/layout/AppLayout.tsx
 │       ├── lib/api.ts            # envelope-aware fetch client + ApiError
-│       ├── pages/HomePage.tsx, NotFoundPage.tsx
+│       ├── pages/                # Home, Issue, Track, Login, Register, Operator, Counter, admin/*, NotFound
 │       └── test/setup.ts
 ├── server/                # Node + Express + TS backend
 │   ├── package.json, tsconfig.json, vitest.config.ts, .env.example
@@ -332,6 +370,7 @@ Domain models/services now live under `server/src/models/` and
 | Workflow step add (UNQU-304) | VERIFIED | `schemas/workflowVersion.schema.ts`, `services/workflowVersion.service.ts`, `controllers/workflowVersion.controller.ts`, `routes/workflowVersion.routes.ts` (+/workflowversions mount) | 11 new tests (213 total): atomic pipeline append (dup-key filter + position=max+1), 5-way same-key concurrency one-winner, 6-way distinct-key all-succeed unique positions, gap preservation, non-DRAFT 409, cross-tenant 404, mass-assignment 400 |
 | Operator Console (UNQU-711) | VERIFIED | `client/src/{auth,pages/{LoginPage,OperatorHomePage,CounterWorkspacePage},hooks/useOperatorSocket,lib/{auth,staff}}`, `components/ProtectedRoute.tsx`, `App.tsx`; backend: `auth.controller.ts` (+memberships on /me), `membership.controller.ts`+`organization.service.ts` (members/accept), `counter.service.ts`+`counter.controller.ts` (`/counters/:id/current`) | server 437/437 (47 files; +3), client 32/32 (7 files; +16), Playwright 10/10 (operator journey via real UI), typecheck+build clean both, root build PASS; ADR-011 token storage |
 | Admin Console (UNQU-712) | VERIFIED | `client/src/{components/{AdminRoute,admin/AdminLayout,admin/ui},pages/admin/*,lib/admin.ts}`; `App.tsx` routes; backend: `workflow.controller.ts` (+versions in GET detail), `assignment.{service,controller}.ts`+`counter.routes.ts` (`GET /counters/:id/assignments`) | server 439/439 (48 files; +2 adminSurface), client 38/38 (8 files; +6), Playwright 14/14 (admin journey incl. operator-denied), typecheck+build clean both, root build PASS |
+| Registration & onboarding UI | VERIFIED | `client/src/pages/RegisterPage.tsx` (+test), `lib/staff.ts` (`register` + types), `auth/AuthContext.tsx` (`login` returns memberships), `App.tsx` (`/register`), `HomePage.tsx`, `LoginPage.tsx` | client 55/55 (9 files; +13), Playwright 20/20 (incl. register-journey.spec.ts), typecheck+build+root build clean; backend register contract unchanged (UNQU-204) |
 | Customer-surface org-status enforcement (UNQU-912) | VERIFIED | `controllers/publicTicket.controller.ts` (`lookupTicket` org guard → uniform 404), `socket/gateway.ts` (customer handshake binds `customerOrgId` + `orgIsActive` for `lookupToken`/`ticketId`; subscribe re-checks live status), `tests/publicTickets.test.ts` (+1 regression) | 31/31 targeted tests PASS; suspended org → lookup 404 + both socket creds rejected + subscribe denied; active-org flows unchanged |
 
 ---
@@ -392,13 +431,14 @@ No application bugs known — feature surface is minimal and fully tested.
 | Server typecheck | `npm --prefix server run typecheck` | PASS (tsc --noEmit clean) | 2026-12-16 |
 | Server build | `npm --prefix server run build` | PASS (dist/ emitted via root build) | 2026-12-16 |
 | Server tests | `cd server && npx vitest run` | PASS — server **473/473 (52 files)** on mongodb-memory-server replica set (includes UNQU-912 regression; index-readiness flake fix verified — no recurrence) | 2026-12-16 |
-| Client typecheck | `npm --prefix client run typecheck` | PASS (tsc -b clean) | 2026-12-16 |
-| Client build | `npm --prefix client run build` | PASS (tsc -b + vite build, dist/ emitted) | 2026-12-16 |
-| Client tests | `cd client && npx vitest run` | PASS — **42/42 (8 files)** | 2026-12-16 |
-| Client E2E | `cd client && npx playwright test` | PASS — **14/14** (isolated replSet + backend :4100 + Vite :5174; no env overrides needed) | 2026-12-16 |
-| Root build | `npm run build` | PASS (server tsc + client tsc -b/vite build) | 2026-12-16 |
+| Client typecheck | `npm --prefix client run typecheck` | PASS (tsc -b clean) | 2026-12-17 |
+| Client build | `npm --prefix client run build` | PASS (tsc -b + vite build, dist/ emitted) | 2026-12-17 |
+| Client tests | `cd client && npx vitest run` | PASS — **55/55 (9 files)** incl. 13 RegisterPage tests | 2026-12-17 |
+| Client E2E | `cd client && npx playwright test` | PASS — **20/20** (isolated replSet + backend + Vite; incl. 6 register-journey tests; no env overrides needed) | 2026-12-17 |
+| Root build | `npm run build` | PASS (server tsc + client tsc -b/vite build) | 2026-12-17 |
 | Clean install | `npm ci` (root → postinstall → `npm ci` in server+client) | PASS with caveat — server ci clean (269 pkgs); client ci required `MONGOMS_VERSION=8.0.0` after mongodb-memory-server postinstall stalled >30 min downloading default 7.0.24 (documented workaround; DEFECT_REGISTER §3, LOCAL_DEVELOPMENT §8) | 2026-12-16 |
 | Dev boot + smoke | `npm run dev` + curl + socket probe | PASS with caveat — Vite :5173 200; backend :4000 health 200 `db:disconnected` because `server/.env` `MONGODB_URI` points at Atlas `unqu-cluster` (unreachable from this network; `/health/ready` correctly 503). Override run `PORT=4101 MONGODB_URI=…rs0` → health+ready 200 `db:connected`, `POST /auth/register` 201 (user+org+membership), invalid socket credential → `unauthorized` | 2026-12-16 |
+| Registration manual verification | Browser, all 9 scenarios | PASS — owner-verified 2026-12-17 (standalone, org+admin nav, dup email, dup slug, invalid password, double-submit single account, auto-login, admin console, operator console); independently covered by `register-journey.spec.ts` | 2026-12-17 |
 | Lint | none configured | NOT RUN — ESLint/Prettier still absent (UNQU-010 remaining scope; registry installs impractical in this environment) | — |
 | Health endpoint (live) | `node dist/index.js` + `curl /api/v1/health` | PASS — `{"status":"ok","db":"connected"}` | 2026-12-07 |
 | Auth login (live) | `curl -X POST /api/v1/auth/login` | PASS — generic `401 INVALID_CREDENTIALS` envelope | 2026-12-07 |
@@ -410,8 +450,9 @@ No application bugs known — feature surface is minimal and fully tested.
 
 **Feature-complete, production-gated, and now git-protected.** All product
 surfaces (customer, operator, admin), the hardening chain, and the UNQU-912
-tenant-status fix are implemented and verified (473 server + 42 client + 14
-E2E, all green 2026-12-16). Release gate in `docs/PRODUCTION_READINESS.md`:
+tenant-status fix are implemented and verified (473 server + 55 client + 20
+E2E, all green 2026-12-17). Registration/onboarding UI (`/register`) added
+2026-12-17 — standalone accounts and optional org creation both supported. Release gate in `docs/PRODUCTION_READINESS.md`:
 **READY WITH EXPLICITLY ACCEPTED RISKS**. Remaining work is Phase 10
 deployment (UNQU-1001–1007) requiring owner infrastructure, plus
 decision-blocked items (A-03 → UNQU-706, A-06 → UNQU-408, cancel/reinstate
@@ -445,12 +486,12 @@ offline).
 
 | Field | Value |
 |---|---|
-| Last completed task | **UNQU-912** — customer-surface org-status enforcement (lookup 404 + socket handshake/subscribe guards) + flaky index-race fix + git baseline `dbf16b1` + bookkeeping sync |
+| Last completed task | **Registration & onboarding UI** — `/register` page, optional org creation, auto-login via existing auth path, membership-based navigation (session 25, 2026-12-17) |
 | Current in-progress task | UNQU-1002 provisioning — BLOCKED on owner Atlas/Render/Pages account actions |
-| Files created this session | `docs/LOCAL_DEVELOPMENT.md`, `UNQU_PROJECT_ANALYSIS_REPORT.md`, `NEXT_DEVELOPMENT_TASK.md` (audit session) |
-| Files modified | `server/src/controllers/publicTicket.controller.ts`, `server/src/socket/gateway.ts`, `server/tests/publicTickets.test.ts`, `server/tests/helpers/db.ts`, `package.json` (setup→ci), `.gitignore` (+*.tsbuildinfo), `README.md`, `MASTER_TASKS.md`, `CURRENT_STATE.md`, `DEFECT_REGISTER.md`, `NEXT_DEVELOPMENT_TASK.md` |
+| Files created this session | `client/src/pages/RegisterPage.tsx`, `client/src/pages/RegisterPage.test.tsx`, `client/e2e/register-journey.spec.ts` |
+| Files modified | `client/src/lib/staff.ts`, `client/src/auth/AuthContext.tsx`, `client/src/App.tsx`, `client/src/pages/HomePage.tsx`, `client/src/pages/LoginPage.tsx`, `client/e2e/global-setup.ts` (test-only rate-limit env), `CURRENT_STATE.md` |
 | Outstanding implementation details | Already-connected customer socket inside a ticket room is NOT force-disconnected on org suspension (no kick mechanism; loses access on reconnect — accepted residual); `server/.env` `MONGODB_URI` points at Atlas `unqu-cluster.yc3uvhx.mongodb.net` which timed out from this network on 2026-12-16 — dev DB effectively offline until Atlas allowlist/network fixed or URI repointed to local rs0; ESLint/Prettier absent (UNQU-010) |
-| Failed tests | None in final runs — server **473/473 (52 files)**, client **42/42**, Playwright **14/14**, typecheck+build clean, all 2026-12-16. (Earlier same-day audit run saw one flaky `organization.model.test.ts` failure — root-caused to async autoIndex and fixed via `Model.init()` await; not reproduced since.) |
+| Failed tests | None in final runs — server **473/473 (52 files)** (2026-12-16, unchanged this session), client **55/55 (9 files)**, Playwright **20/20**, typecheck+build clean, client-side 2026-12-17. (E2E initially exposed a real post-register navigation race → fixed via `registeredRef`; and login rate-limit 429s under full-suite load → isolated-stack env override, not a product defect.) (Earlier same-day audit run saw one flaky `organization.model.test.ts` failure — root-caused to async autoIndex and fixed via `Model.init()` await; not reproduced since.) |
 | Known blockers | UNQU-706 (A-03), UNQU-408 (A-06), cancel/reinstate scope decision; Phase-10 deploys need owner infra; open risks R1–R14 in docs/PRODUCTION_READINESS.md §18; perf ceiling: per-event Sequence-doc serialization ~20–40 issues/s/event |
 | Uncommitted changes | Post-baseline working-tree changes (UNQU-912 + docs + bookkeeping) — awaiting user request to commit |
 | Exact next action | **Owner executes `docs/ATLAS_M0_DEPLOYMENT.md` §2–§5**; locally, repoint `server/.env` `MONGODB_URI` to `mongodb://127.0.0.1:27017/unqu?replicaSet=rs0` if Atlas is not yet reachable |

@@ -1,13 +1,30 @@
+# Dependencies
 node_modules/
+
+# Build output
 dist/
+build/
+
+# Environment variables
 .env
-.env.local
+.env.*
+!.env.example
+
+# Local files
 *.local
+
+# Operating system
 .DS_Store
+
+# Testing
 coverage/
-*.log
 test-results/
 playwright-report/
 client/e2e/fixtures.json
 client/e2e/.e2e-state.json
+
+# Logs
+*.log
+
+# TypeScript
 *.tsbuildinfo

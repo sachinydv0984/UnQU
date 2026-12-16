@@ -8,6 +8,7 @@ import HomePage from './pages/HomePage';
 import IssuePage from './pages/IssuePage';
 import TrackPage from './pages/TrackPage';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import OperatorHomePage from './pages/OperatorHomePage';
 import CounterWorkspacePage from './pages/CounterWorkspacePage';
 import AdminOverviewPage from './pages/admin/AdminOverviewPage';
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/issue" element={<IssuePage />} />
           <Route path="/track" element={<TrackPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/operator" element={<OperatorHomePage />} />
             <Route path="/operator/counters/:counterId" element={<CounterWorkspacePage />} />

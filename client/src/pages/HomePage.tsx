@@ -10,6 +10,10 @@ export default function HomePage() {
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
+        <Link to="/register" className="rounded-lg border bg-white p-4 hover:border-blue-400">
+          <h2 className="font-semibold">Create an Account</h2>
+          <p className="mt-1 text-sm text-gray-600">Register a new account or set up your own organization.</p>
+        </Link>
         <Link to="/operator" className="rounded-lg border bg-white p-4 hover:border-blue-400">
           <h2 className="font-semibold">Operator Console</h2>
           <p className="mt-1 text-sm text-gray-600">Sign in to manage assigned counters and call tokens.</p>

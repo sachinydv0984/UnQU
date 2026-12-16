@@ -110,6 +110,12 @@ export default async function globalSetup(): Promise<void> {
       NODE_ENV: 'test',
       JWT_SECRET: randomBytes(48).toString('base64url'),
       LOG_LEVEL: 'warn',
+      // The suite performs many auth calls from one IP (localhost); the
+      // production per-IP limits (10 login / 30 register / 15min) would
+      // 429 mid-run. E2E stack only — production defaults unchanged.
+      RATE_LIMIT_LOGIN_MAX: '10000',
+      RATE_LIMIT_REGISTER_MAX: '10000',
+      RATE_LIMIT_PUBLIC_MAX: '10000',
     },
   );
   await waitFor(`${API}/health`);

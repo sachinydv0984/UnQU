@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../lib/api';
 
@@ -75,6 +75,12 @@ export default function LoginPage() {
           {phase2 === 'submitting' ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="mt-4 text-sm text-gray-600">
+        New here?{' '}
+        <Link to="/register" className="text-blue-600 underline">
+          Create an account
+        </Link>
+      </p>
     </section>
   );
 }
